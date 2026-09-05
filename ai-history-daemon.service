@@ -1,0 +1,14 @@
+[Unit]
+Description=AI History Ingestion Daemon
+After=network.target
+
+[Service]
+Type=simple
+Environment=PATH=/home/blu/.local/bin:/var/home/linuxbrew/.linuxbrew/bin:/usr/local/bin:/usr/bin:/bin
+WorkingDirectory=/run/media/system/Data/Projects/MCPs/ai-history-mcp
+ExecStart=/home/blu/.local/bin/node /run/media/system/Data/Projects/MCPs/ai-history-mcp/dist/daemon/index.js
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

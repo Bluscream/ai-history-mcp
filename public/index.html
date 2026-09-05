@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Session History & Transcript Viewer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --bg-sidebar: #1e293b;
+      --bg-card: #334155;
+      --bg-chat-user: #1e293b;
+      --bg-chat-assistant: #0f172a;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0284c7;
+      --border: #334155;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Sidebar */
+    #sidebar {
+      width: 380px;
+      background-color: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
+    .sidebar-header {
+      padding: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sidebar-header h1 {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .search-box {
+      margin-top: 12px;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    .search-box input:focus {
+      border-color: var(--accent);
+    }
+
+    .session-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+    }
+
+    .session-card {
+      padding: 14px;
+      border-radius: 10px;
+      background-color: transparent;
+      border: 1px solid transparent;
+      cursor: pointer;
+      margin-bottom: 8px;
+      transition: all 0.2s ease;
+    }
+
+    .session-card:hover {
+      background-color: rgba(255, 255, 255, 0.05);
+      border-color: var(--border);
+    }
+
+    .session-card.active {
+      background-color: rgba(56, 189, 248, 0.15);
+      border-color: var(--accent);
+    }
+
+    .session-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .provider-badge {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      text-transform: uppercase;
+      background-color: var(--bg-card);
+      color: var(--accent);
+    }
+
+    .session-date {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .session-path {
+      font-size: 0.8rem;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 6px;
+    }
+
+    .tools-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .tool-tag {
+      font-size: 0.7rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background-color: var(--bg-dark);
+      color: var(--text-muted);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Main Transcript Area */
+    #main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      background-color: var(--bg-dark);
+    }
+
+    .chat-header {
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--border);
+      background-color: var(--bg-sidebar);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .chat-header h2 {
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+
+    .chat-header .sub {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    #main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      background-color: var(--bg-dark);
+      min-width: 0; /* Prevents flex child overflow */
+    }
+
+    .chat-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+
+    .message-bubble {
+      margin-bottom: 20px;
+      padding: 16px 20px;
+      border-radius: 12px;
+      line-height: 1.6;
+      font-size: 0.95rem;
+      border: 1px solid var(--border);
+      max-width: 100%;
+      overflow-x: auto;
+    }
+
+    .content-body img, .content-body table {
+      max-width: 100%;
+    }
+
+    .content-body pre {
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .role-header {
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      color: var(--text-muted);
+    }
+
+    .tool-invocation-box {
+      margin-top: 10px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background-color: rgba(0, 0, 0, 0.4);
+      border: 1px solid var(--border);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+    }
+
+    .tool-title {
+      font-weight: 600;
+      color: #f59e0b;
+      margin-bottom: 4px;
+    }
+
+    pre code {
+      background-color: #000;
+      padding: 12px;
+      border-radius: 8px;
+      display: block;
+      overflow-x: auto;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      margin-top: 8px;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Sidebar -->
+  <div id="sidebar">
+    <div class="sidebar-header">
+      <h1>⚡ AI History Explorer</h1>
+      <div class="search-box">
+        <input type="text" id="filter-input" placeholder="Search sessions or paths..." oninput="filterSessions()">
+      </div>
+    </div>
+    <div class="session-list" id="session-list">
+      <div class="empty-state">Loading sessions...</div>
+    </div>
+  </div>
+
+  <!-- Main Chat Content -->
+  <div id="main-content">
+    <div class="chat-header" id="chat-header">
+      <div>
+        <h2>Select a session to view transcript</h2>
+        <div class="sub">Qdrant Vector Storage System</div>
+      </div>
+    </div>
+    <div class="chat-scroll" id="chat-scroll">
+      <div class="empty-state">👈 Select an AI session from the sidebar to inspect the full transcript</div>
+    </div>
+  </div>
+
+  <script>
+    let allSessions = [];
+    let activeSessionId = null;
+
+    async function loadSessions() {
+      try {
+        const res = await fetch('/api/sessions');
+        allSessions = await res.json();
+        renderSessions(allSessions);
+      } catch (err) {
+        document.getElementById('session-list').innerHTML = `<div class="empty-state">Failed to load sessions</div>`;
+      }
+    }
+
+    function renderSessions(sessions) {
+      const listEl = document.getElementById('session-list');
+      if (sessions.length === 0) {
+        listEl.innerHTML = `<div class="empty-state">No sessions found</div>`;
+        return;
+      }
+
+      listEl.innerHTML = sessions.map(s => {
+        const dateStr = new Date(s.created_at).toLocaleDateString() + ' ' + new Date(s.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        const toolsHtml = s.tools.slice(0, 5).map(t => `<span class="tool-tag">${t}</span>`).join('');
+
+        return `
+          <div class="session-card ${s.id === activeSessionId ? 'active' : ''}" onclick="selectSession('${s.id}')">
+            <div class="session-meta">
+              <span class="provider-badge">${s.provider}</span>
+              <span class="session-date">${dateStr}</span>
+            </div>
+            <div class="session-path" title="${s.project_path}">${s.project_path || s.id}</div>
+            <div class="tools-list">${toolsHtml}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function filterSessions() {
+      const q = document.getElementById('filter-input').value.toLowerCase();
+      const filtered = allSessions.filter(s => 
+        s.id.toLowerCase().includes(q) || 
+        s.provider.toLowerCase().includes(q) || 
+        (s.project_path && s.project_path.toLowerCase().includes(q))
+      );
+      renderSessions(filtered);
+    }
+
+    async function selectSession(sessionId) {
+      activeSessionId = sessionId;
+      renderSessions(allSessions.filter(s => {
+        const q = document.getElementById('filter-input').value.toLowerCase();
+        return !q || s.id.toLowerCase().includes(q) || (s.project_path && s.project_path.toLowerCase().includes(q));
+      }));
+
+      const chatScroll = document.getElementById('chat-scroll');
+      chatScroll.innerHTML = `<div class="empty-state">Loading chat transcript...</div>`;
+
+      const sess = allSessions.find(s => s.id === sessionId);
+      document.getElementById('chat-header').innerHTML = `
+        <div>
+          <h2>Session ${sessionId.substring(0, 18)}...</h2>
+          <div class="sub">${sess ? sess.project_path : ''} (${sess ? sess.message_count : 0} steps)</div>
+        </div>
+      `;
+
+      try {
+        const res = await fetch(`/api/sessions/${sessionId}`);
+        const messages = await res.json();
+        renderChat(messages);
+      } catch (err) {
+        chatScroll.innerHTML = `<div class="empty-state">Failed to load transcript</div>`;
+      }
+    }
+
+    function renderChat(messages) {
+      const chatScroll = document.getElementById('chat-scroll');
+      if (messages.length === 0) {
+        chatScroll.innerHTML = `<div class="empty-state">No messages in transcript</div>`;
+        return;
+      }
+
+      chatScroll.innerHTML = messages.map(m => {
+        const role = m.role || 'assistant';
+
+        let contentDisplay = m.content || '';
+        if (contentDisplay === '{}' && m.arguments) {
+          contentDisplay = '';
+        }
+
+        const formattedContent = contentDisplay ? marked.parse(contentDisplay) : '';
+        const timeStr = new Date(m.created_at).toLocaleTimeString();
+
+        let toolHtml = '';
+        if (m.tool_name) {
+          const toolArgs = m.arguments ? (typeof m.arguments === 'string' ? m.arguments : JSON.stringify(m.arguments, null, 2)) : '';
+          toolHtml = `
+            <div class="tool-invocation-box">
+              <div class="tool-title">🛠️ Tool Executed: ${m.tool_name}</div>
+              ${toolArgs ? `<pre><code>${toolArgs}</code></pre>` : ''}
+            </div>
+          `;
+        }
+
+        return `
+          <div class="message-bubble ${role}">
+            <div class="role-header">
+              <span>${role === 'user' ? '👤 User' : '🤖 Assistant'} (Step ${m.step_index})</span>
+              <span>${timeStr}</span>
+            </div>
+            ${formattedContent ? `<div class="content-body">${formattedContent}</div>` : ''}
+            ${toolHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    loadSessions();
+  </script>
+</body>
+</html>
+</body>
+</html>

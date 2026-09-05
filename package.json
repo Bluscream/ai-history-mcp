@@ -1,0 +1,30 @@
+{
+  "name": "ai-history-mcp",
+  "version": "1.0.0",
+  "description": "Ingests AI app chats and actions into Qdrant vector store and serves them over MCP",
+  "main": "dist/mcp/server.js",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "daemon": "node dist/daemon/index.js",
+    "mcp": "node dist/mcp/server.js",
+    "dev:daemon": "tsx watch src/daemon/index.ts",
+    "dev:mcp": "tsx watch src/mcp/server.ts",
+    "import-claude": "node dist/importer/claudeExport.js",
+    "import-chatgpt": "node dist/importer/chatgptExport.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.6.0",
+    "@qdrant/js-client-rest": "^1.13.0",
+    "chokidar": "^4.0.3",
+    "dotenv": "^16.4.7",
+    "express": "^5.2.1",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.13.4",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3"
+  }
+}
