@@ -12,6 +12,10 @@ export interface AntigravityLocalArgs {
   source?: 'ide' | 'cli' | 'both';
   limit?: number;
   offset?: number;
+  tail?: number;
+  step_index?: number;
+  filter?: 'user' | 'assistant' | 'tools' | 'all';
+  include_content?: boolean;
   include_full?: boolean;
 }
 
@@ -185,21 +189,36 @@ export async function antigravityLocal(args: AntigravityLocalArgs) {
         try {
           const parsed = JSON.parse(line);
           idx++;
+          const stepIdx = parsed.step_index ?? idx;
+
+          if (typeof args.step_index === 'number' && stepIdx !== args.step_index) {
+            continue;
+          }
+
           if (parsed.type === 'USER_INPUT') {
+            if (args.filter && args.filter !== 'user') {
+              continue;
+            }
             let userReq = typeof parsed.content === 'string' ? parsed.content : '';
             if (userReq.includes('<USER_REQUEST>')) {
               userReq = userReq.split('<USER_REQUEST>')[1].split('</USER_REQUEST>')[0].trim();
             }
             messages.push({
-              step_index: parsed.step_index ?? idx,
+              step_index: stepIdx,
               type: 'USER_INPUT',
               created_at: parsed.created_at,
               request: userReq || parsed.content,
             });
           } else if (parsed.type === 'PLANNER_RESPONSE') {
+            if (args.filter && args.filter !== 'assistant' && args.filter !== 'tools') {
+              continue;
+            }
             const toolCalls = parsed.tool_calls || [];
-            messages.push({
-              step_index: parsed.step_index ?? idx,
+            if (args.filter === 'tools' && toolCalls.length === 0) {
+              continue;
+            }
+            const msgObj: any = {
+              step_index: stepIdx,
               type: 'PLANNER_RESPONSE',
               status: parsed.status,
               created_at: parsed.created_at,
@@ -208,8 +227,13 @@ export async function antigravityLocal(args: AntigravityLocalArgs) {
                 summary: tc.toolSummary || tc.arguments?.toolSummary,
                 file: tc.arguments?.TargetFile || tc.arguments?.AbsolutePath || tc.arguments?.CommandLine,
               })),
-              has_content: !!parsed.content,
-            });
+            };
+            if (args.include_content || !toolCalls.length) {
+              msgObj.content = parsed.content;
+            } else {
+              msgObj.has_content = !!parsed.content;
+            }
+            messages.push(msgObj);
           }
         } catch {
           // ignore corrupted/partial line
@@ -218,6 +242,16 @@ export async function antigravityLocal(args: AntigravityLocalArgs) {
     }
 
     const dirStat = fs.statSync(foundDir);
+
+    let slicedMessages = messages;
+    if (action === 'get') {
+      if (args.tail && args.tail > 0) {
+        slicedMessages = messages.slice(-args.tail);
+      } else {
+        const offset = args.offset || 0;
+        slicedMessages = messages.slice(offset, offset + limit);
+      }
+    }
 
     return {
       session_id: args.session_id,
@@ -235,7 +269,7 @@ export async function antigravityLocal(args: AntigravityLocalArgs) {
         walkthrough: getFileInfo(path.join(foundDir, 'walkthrough.md')),
         transcript_jsonl: getFileInfo(transcriptCompact),
       },
-      messages: action === 'recover' ? messages : messages.slice(args.offset || 0, (args.offset || 0) + limit),
+      messages: slicedMessages,
     };
   }
 
