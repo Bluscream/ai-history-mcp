@@ -3,8 +3,8 @@
 > [!WARNING]
 > **The ingestion daemon in this repository is retired. Do not restart or extend it.**
 >
-> Ingestion now lives in the `ai` CLI (`/run/media/system/Data/Projects/agent-cli`)
-> as `ai ingest`, which reuses that tool's existing per-provider transcript
+> Ingestion now lives in the [`agent-cli`](https://github.com/Bluscream/agent-cli)
+> tool as `ai ingest`, which reuses that tool's existing per-provider transcript
 > parsers instead of reimplementing them here. It records each conversation's
 > real workspace; the daemon recorded `process.cwd()`, its own.
 >
