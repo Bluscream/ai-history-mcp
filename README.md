@@ -1,5 +1,32 @@
 # AI History Ingester Daemon & MCP Server
 
+> [!WARNING]
+> **The ingestion daemon in this repository is retired. Do not restart or extend it.**
+>
+> Ingestion now lives in the `ai` CLI (`/run/media/system/Data/Projects/agent-cli`)
+> as `ai ingest`, which reuses that tool's existing per-provider transcript
+> parsers instead of reimplementing them here. It records each conversation's
+> real workspace; the daemon recorded `process.cwd()`, its own.
+>
+> - `ai-history-daemon.service` was renamed to
+>   `~/.config/systemd/user/ai-history-daemon.service.retired-by-ai-ingest`,
+>   so systemd no longer sees it. Rename it back and `systemctl --user
+>   daemon-reload` to revert.
+> - The daemon last ingested anything on **2026-08-30** and had been dead since.
+> - `ai ingest` writes to the **`ai_history_v2`** collection, not `ai_history`.
+>
+> **Why a separate collection:** nothing in this repository ever computed an
+> embedding. Every point was written with `new Array(1536).fill(0)` — a zero
+> vector — and `searchChats` queries with `qdrant.scroll()` and a full-text
+> payload filter, never `qdrant.search()`. So `ai_history` is a document store
+> paying for roughly 2.3 GB of zeros, and semantic similarity was never
+> actually available. `ai_history_v2` is payload-only: no vectors, the same
+> payload field names, the same full-text filtering.
+>
+> The **MCP server and the `antigravity-local` tool here still work** and are
+> not replaced. To keep the Qdrant-backed MCP tools returning current data,
+> point `COLLECTION_NAME` at `ai_history_v2`.
+
 A cross-platform service and Model Context Protocol (MCP) server that watches, ingests, indexes, and searches past chat sessions, agent actions, implementation plans, and artifacts from local AI coding tools (Antigravity IDE, Antigravity CLI, Claude Code, Windsurf, OpenCode, Codex, ChatGPT/Claude exports).
 
 ---
