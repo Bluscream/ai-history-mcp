@@ -9,7 +9,7 @@ COPY dist ./dist
 COPY public ./public
 
 ENV PORT=3333
-ENV QDRANT_URL=http://192.168.2.11:6333
+ENV QDRANT_URL=http://localhost:6333
 ENV COLLECTION_NAME=ai_history
 
 EXPOSE 3333

@@ -4,7 +4,7 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 export const CONFIG = {
-  QDRANT_URL: process.env.QDRANT_URL || 'http://192.168.2.11:6333',
+  QDRANT_URL: process.env.QDRANT_URL || 'http://localhost:6333',
   QDRANT_API_KEY: process.env.QDRANT_API_KEY || undefined,
   COLLECTION_NAME: process.env.COLLECTION_NAME || 'ai_history',
   HOSTNAME: process.env.HOST_NAME || os.hostname(),

@@ -60,7 +60,7 @@ Add the server to your MCP configuration (e.g. `~/.gemini/antigravity-ide/mcp_co
         "/path/to/ai-history-mcp/dist/mcp/server.js"
       ],
       "env": {
-        "QDRANT_URL": "http://192.168.2.11:6333",
+        "QDRANT_URL": "http://localhost:6333",
         "COLLECTION_NAME": "ai_history"
       }
     }

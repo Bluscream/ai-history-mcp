@@ -9,5 +9,5 @@ services:
       - "3333:3333"
     environment:
       - PORT=3333
-      - QDRANT_URL=http://192.168.2.11:6333
+      - QDRANT_URL=${QDRANT_URL:-http://localhost:6333}
       - COLLECTION_NAME=ai_history
